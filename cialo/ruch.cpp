@@ -9,7 +9,7 @@ Gracz::Gracz() : Gracz(40.f, 60.f, 3) {}
 Gracz::Gracz(float width, float height, int start_hp)
     : x(0.f), y(0.f), width(width), height(height),
       pred_ruch(280.f), pred_Y(0.f), grawitacja(1200.f),
-      sila_skoku(-540.f), akt_mno_skok(1.0f),
+      sila_skoku(-600.f), akt_mno_skok(1.0f),
       na_ziemi(false), hp(start_hp) {
     if (width <= 0.f || height <= 0.f || start_hp <= 0) {
         throw std::invalid_argument("Wymiary gracza oraz poczatkowe zycia musza byc dodatnie!");

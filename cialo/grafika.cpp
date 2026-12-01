@@ -282,7 +282,7 @@ void Main_graf::gen_Poz() {
         int losowaWersja = rand() % grafika.size();
         const Szab_graf& sz = grafika[losowaWersja];
 
-        aktualneY -= (float)(105 + rand() % 20);
+        aktualneY -= (float)(sz.height + 60.f + rand() % 20);
         float maxStartX = (float)szer_okna - sz.width - 20.f;
         float noweX = 20.f + (float)(rand() % (int)(maxStartX > 1.f ? maxStartX : 1.f));
         std::string nazwa = "Plat_" + std::to_string(i);
@@ -350,11 +350,11 @@ void Main_graf::przesun_Mape(float dy) {
     }
 
     // 4. Generuj nowe platformy u góry ekranu, gdy zrobi się miejsce
-    while (minY > 105.f && !grafika.empty()) {
+    while (minY > 90.f && !grafika.empty()) {
         int losowaWersja = rand() % grafika.size();
         const Szab_graf& sz = grafika[losowaWersja];
 
-        float noweY = minY - (float)(105 + rand() % 25); // (wychodziło 50 px min w odległości zmiana z 75-110)  odstęp 80-105 px postać ma 60
+        float noweY = minY - (float)(sz.height + 60.f + rand() % 25); // (wychodziło 50 px (25 px ma platforma (75 - 25))) min w odległości zmiana z 75-110)  odstęp 80-105 px postać ma 60
         float maxStartX = (float)szer_okna - sz.width - 20.f;
         float noweX = 20.f + (float)(rand() % (int)(maxStartX > 1.f ? maxStartX : 1.f));
         std::string nazwa = "Plat_" + std::to_string(licznik_plat++);
@@ -412,20 +412,25 @@ void Main_graf::rysuj(HDC hdc, float graczX, float graczY, float graczW, float g
     }
 
     // 3. POSTAĆ GRACZA
-    if (zycia > 0) {
-        if (posBitmap) {
-            HDC pDC = CreateCompatibleDC(memDC);
-            HGDIOBJ oldP = SelectObject(pDC, posBitmap);
-            BitBlt(memDC, (int)graczX, (int)graczY, (int)graczW, (int)graczH, pDC, 0, 0, SRCCOPY);
-            SelectObject(pDC, oldP);
-            DeleteDC(pDC);
-        } else {
-            HBRUSH playerBrush = CreateSolidBrush(RGB(230, 80, 80));
-            RECT pr = {(int)graczX, (int)graczY, (int)(graczX + graczW), (int)(graczY + graczH)};
-            FillRect(memDC, &pr, playerBrush);
-            DeleteObject(playerBrush);
-        }
+if (zycia > 0) {
+    if (posBitmap) {
+        HDC pDC = CreateCompatibleDC(memDC);
+        HGDIOBJ oldP = SelectObject(pDC, posBitmap);
+
+        // Pobiera dokładny kolor tła z lewego górnego rogu (0, 0) pliku postac.bmp
+        COLORREF kolorTla = GetPixel(pDC, 0, 0);
+
+        TransparentBlt(memDC, (int)graczX, (int)graczY, (int)graczW, (int)graczH, pDC, 0, 0, (int)graczW, (int)graczH, kolorTla);
+
+        SelectObject(pDC, oldP);
+        DeleteDC(pDC);
+    } else {
+        HBRUSH playerBrush = CreateSolidBrush(RGB(230, 80, 80));
+        RECT pr = {(int)graczX, (int)graczY, (int)(graczX + graczW), (int)(graczY + graczH)};
+        FillRect(memDC, &pr, playerBrush);
+        DeleteObject(playerBrush);
     }
+}
 
     // 4. INTERFEJS UŻYTKOWNIKA
     SetBkMode(memDC, TRANSPARENT);

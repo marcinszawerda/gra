@@ -1,92 +1,104 @@
 # Projekt zaliczeniowy – Języki Obiektowe (Gra platformowa 2D w C++)
 
-## 1. Opis architektury i funkcjonalności
+## 1. Opis projektu i architektury
 
-Program realizuje dwuwymiarową grę platformową w czystym C++ z interfejsem graficznym opartym o **WinAPI / GDI** (podwójne buforowanie przez `BitBlt`) oraz diagnostycznym interfejsem konsolowym. Projekt został podzielony na moduły nagłówkowe (`.h`) oraz implementacyjne (`.cpp`):
+Program realizuje dwuwymiarową grę platformową typu *endless jumper* w czystym C++ z interfejsem graficznym opartym o **WinAPI / GDI** (podwójne buforowanie przez `BitBlt` oraz obsługa przezroczystości postaci przez `TransparentBlt`) i diagnostycznym interfejsem konsolowym. Projekt został podzielony na cztery moduły:
 
-* `grafika.h` / `grafika.cpp` – hierarchia platform, zarządzanie zasobami graficznymi, renderowanie i przesuwanie mapy.
-* `ruch.h` / `ruch.cpp` – logika gracza, fizyka, grawitacja, kolizje AABB oraz system żyć.
-* `punkty.h` / `punkty.cpp` – zliczanie unikalnych odwiedzonych platform.
-* `main.cpp` – inicjalizacja okna WinAPI, główna pętla gry, obsługa wejścia oraz wyłapywanie wyjątków.
+* `cialo/grafika.h` i `cialo/grafika.cpp` – hierarchia platform, ładowanie bitmap, operacje CRUD, generowanie i przesuwanie mapy oraz renderowanie.
+* `cialo/ruch.h` i `cialo/ruch.cpp` – fizyka gracza, sterowanie, kolizje AABB oraz system żyć.
+* `cialo/punkty.h` i `cialo/punkty.cpp` – system punktacji zliczający unikalne odwiedzone platformy.
+* `cialo/main.cpp` – inicjalizacja okna WinAPI, pętla gry, obsługa wejścia i wyjątków.
 
 ---
 
+## 2. Szczegółowy opis klas i funkcji
+
 ### Moduł `grafika.h` / `grafika.cpp`
 
-#### Dołączone biblioteki (`#include`)
-* `<windows.h>` – deklaracje funkcji API systemu Windows (WinAPI/GDI), struktur danych i stałych.
-* `<vector>` – kontener `std::vector` do przechowywania wskaźników na platformy oraz szablonów graficznych.
-* `<string>` – obsługa napisów (nazwy platform, komunikaty interfejsu).
-* `<iostream>` – wypisywanie logów diagnostycznych w konsoli.
-* `<stdexcept>` – standardowe klasy wyjątków (`std::invalid_argument`, `std::out_of_range`, `std::runtime_error`).
-
-#### Struktura `Szab_graf`
-Przechowuje szablon graficzny platformy:
-* `HBITMAP bitmap` – uchwyt do wczytanej bitmapy `.bmp`.
-* `float width`, `float height` – wymiary platformy (przyrostek `.f` oznacza literał typu `float` bez niejawnej konwersji z `double`).
-* `COLORREF kol_zap` – zapasowy kolor wypełnienia, gdy bitmapa nie zostanie wczytana.
+#### Funkcje pomocnicze i struktury
+* **`struct Szab_graf`** – struktura przechowująca szablon graficzny platformy: uchwyt bitmapy (`HBITMAP bitmap`), wymiary (`float width`, `float height`) oraz kolor zapasowy (`COLORREF kol_zap`).
+* **`static HBITMAP wczytajObraz(const std::string& nazwaPliku, int szer, int wys)`** – funkcja pomocnicza (widoczna wyłącznie w `grafika.cpp`) wczytująca bitmapę `.bmp` z katalogu `obrazy/` (sprawdza różne ścieżki względne) za pomocą `LoadImageA`.
 
 #### Klasa bazowa `Platforma`
-* **Konstruktory i destruktor:**
-  * `Platforma()` – konstruktor domyślny.
-  * `Platforma(const std::string& nazwa, float x, float y, float width, float height, HBITMAP bmp, COLORREF kolor)` – konstruktor parametryczny z walidacją wymiarów.
-  * `virtual ~Platforma()` – destruktor wirtualny, zapewniający poprawne zwalnianie pamięci obiektów klas pochodnych przez wskaźnik do klasy bazowej.
-* **Metody dostępowe (gettery `const`):** `getNazwa()`, `getX()`, `getY()`, `getWidth()`, `getHeight()`.
-* **Metody ustawiające (settery z walidacją):** `setNazwa()`, `setPozycja()`, `setWymiary()` – rzucają wyjątki przy niepoprawnych danych.
-* **Przesuwanie kamery:** `przesunY(float dy)` – przesuwa platformę w dół podczas ruchu mapy w górę.
-* **Metody wirtualne (polimorfizm):**
-  * `virtual void rysuj(HDC memDC) const` – rysuje platformę na kontekście urządzenia w pamięci (`memDC`).
-  * `virtual void aktualizuj(float dt)` – aktualizuje stan platformy na podstawie czasu klatki `dt` (domyślnie bez ruchu).
-  * `virtual float pob_mno_Skok() const` – zwraca mnożnik siły skoku (domyślnie `1.0f`).
-  * `virtual std::string pob_typ() const` – zwraca nazwę typu platformy.
-* **Przeciążone operatory:**
-  * `bool operator==(const Platforma& inne) const` – porównuje platformy po nazwie lub współrzędnych `(x, y)` (zapobiega duplikatom).
-  * `bool operator<(const Platforma& inne) const` – porównuje platformy po współrzędnej `y` (używane do wyznaczania najwyższej platformy na mapie).
-  * `friend std::ostream& operator<<(std::ostream& os, const Platforma& p)` – wypisuje pełny opis obiektu do strumienia wyjściowego.
+* **`Platforma()`** – konstruktor domyślny inicjalizujący pola wartościami początkowymi.
+* **`Platforma(const std::string& nazwa, float x, float y, float width, float height, HBITMAP bmp, COLORREF kolor)`** – konstruktor parametryczny walidujący wymiary i przypisujący zasoby graficzne.
+* **`virtual ~Platforma()`** – destruktor wirtualny zapewniający bezpieczne zwalnianie obiektów klas pochodnych przez wskaźnik do klasy bazowej.
+* **`getNazwa()`, `getX()`, `getY()`, `getWidth()`, `getHeight()`** – stałe metody dostępowe (`const`) zwracające właściwości platformy.
+* **`setNazwa(const std::string& nazwa)`** – ustawia nazwę platformy; rzuca `std::invalid_argument` dla pustego napisu.
+* **`setPozycja(float x, float y)`** – ustawia współrzędne platformy z walidacją granic; rzuca `std::out_of_range` dla błędnej pozycji.
+* **`setWymiary(float width, float height)`** – ustawia wymiary platformy; rzuca `std::invalid_argument` dla wartości niedodatnich.
+* **`przesunY(float dy)`** – przesuwa platformę w dół o wartość `dy` podczas ruchu kamery w górę (z pominięciem ograniczeń `setPozycja`, aby platformy mogły płynnie zniknąć poza dolną krawędzią ekranu).
+* **`virtual void rysuj(HDC memDC) const`** – rysuje teksturę platformy (`BitBlt`) lub kolor zapasowy (`FillRect`) na kontekście urządzenia w pamięci (`memDC`).
+* **`virtual void aktualizuj(float dt)`** – aktualizuje stan platformy w oparciu o czas klatki `dt` (w klasie bazowej platforma jest statyczna).
+* **`virtual float pob_mno_Skok() const`** – zwraca mnożnik siły skoku (domyślnie `1.0f`).
+* **`virtual std::string pob_typ() const`** – zwraca tekstową nazwę typu platformy.
+* **`operator==(const Platforma& inne) const`** – porównuje dwie platformy po nazwie lub współrzędnych `(x, y)` w celu wykrywania duplikatów.
+* **`operator<(const Platforma& inne) const`** – porównuje platformy po współrzędnej `y` (wykorzystywane przez `std::min_element` do znajdowania najwyższej platformy).
+* **`operator<<(std::ostream& os, const Platforma& p)`** – zaprzyjaźniony operator strumieniowy wypisujący parametry platformy do konsoli.
 
-#### Klasy pochodne
-* **`Plat_zwykla`** (dziedziczy publicznie po `Platforma`) – statyczna platforma ze standardowym mnożnikiem skoku (`1.0f`). Przesłania (`override`) metody `rysuj()`, `pob_mno_Skok()` oraz `pob_typ()`.
-* **`Plat_ruch`** (dziedziczy publicznie po `Platforma`) – ruchoma platforma poruszająca się poziomo w zakresie `[minX, maxX]` z prędkością `pred` oraz zwiększonym mnożnikiem skoku (`mno_skok`, domyślnie `1.35f`). Przesłania (`override`) `rysuj()` (dodaje złoty pasek wyróżniający), `aktualizuj()`, `pob_mno_Skok()` i `pob_typ()`.
+#### Klasa pochodna `Plat_zwykla : public Platforma`
+* **`Plat_zwykla(...)`** – konstruktor przekazujący parametry do klasy bazowej `Platforma`.
+* **`rysuj(HDC memDC) const override`** – wywołuje bazową metodę rysowania dla standardowej platformy.
+* **`pob_mno_Skok() const override`** – zwraca standardowy mnożnik skoku (`1.0f`).
+* **`pob_typ() const override`** – zwraca `"Zwykla"`.
+
+#### Klasa pochodna `Plat_ruch : public Platforma`
+* **`Plat_ruch(...)`** – konstruktor inicjalizujący dodatkowe pola: mnożnik skoku (`mno_skok`), prędkość poziomą (`pred`) oraz zakres ruchu (`minX`, `maxX`).
+* **`setMnoS(float mno)`** – ustawia mnożnik skoku; rzuca `std::invalid_argument`, jeśli wartość jest niedodatnia.
+* **`rysuj(HDC memDC) const override`** – wywołuje `Platforma::rysuj(memDC)` i dorysowuje żółty/złoty pasek na górnej krawędzi odróżniający platformę sprężystą.
+* **`aktualizuj(float dt) override`** – przesuwa platformę w poziomie i odwraca kierunek ruchu po osiągnięciu granic `minX` lub `maxX`.
+* **`pob_mno_Skok() const override`** – zwraca zwiększony mnożnik skoku (domyślnie `1.35f`).
+* **`pob_typ() const override`** – zwraca `"Ruchoma"`.
 
 #### Klasa zarządzająca `Main_graf`
-Zarządza kontenerem polimorficznym `std::vector<Platforma*> platformy`, ładowaniem zasobów (`tlo.bmp`, `tlo2.bmp`, `postac.bmp`, `plat_1.bmp`–`plat_3.bmp`) oraz renderowaniem.
-* **Operacje CRUD na obiektach:**
-  * `dodaj_Plat(Platforma* plat)` – dodaje platformę (sprawdza duplikaty przez `operator==`).
-  * `us_ost_Plat()` – usuwa ostatnią platformę (rzuca `std::out_of_range` przy próbie usunięcia platformy startowej).
-  * `znajdz_Plat_nazw(const std::string& nazwa) const` – wyszukuje platformę po nazwie (rzuca `std::runtime_error`, gdy jej nie ma).
-  * `mod_Plat(const std::string& nazwa, float x, float y)` – wyszukuje i przesuwa wybraną platformę.
-* **Logika poziomu i renderowania:**
-  * `gen_Poz()` – generuje początkowy układ platform i wyszukuje najwyższą z nich za pomocą `std::min_element` i `operator<`.
-  * `przesun_Mape(float dy)` – przesuwa platformy w dół, usuwa te poza ekranem, generuje nowe u góry i płynnie przechodzi z `tlo.bmp` na `tlo2.bmp`.
-  * `aktualizuj(float dt)` – polimorficznie aktualizuje wszystkie platformy.
-  * `rysuj(...) const` – rysuje tło, platformy, postać gracza oraz interfejs (życia i punkty) z wykorzystaniem podwójnego buforowania.
+* **`Main_graf(int szer, int wys)`** – konstruktor inicjalizujący generator liczb losowych, wczytujący bitmapy (`tlo.bmp`, `tlo2.bmp`, `postac.bmp`, `plat_1.bmp`–`plat_3.bmp`) oraz rejestrujący szablony platform.
+* **`~Main_graf()`** – destruktor zwalniający wszystkie dynamiczne obiekty platform (`czysc_Plat()`) oraz uchwyty bitmap GDI (`DeleteObject`).
+* **`dodaj_szab_Plat(const std::string& plik, float w, float h, COLORREF kolor)`** – wczytuje teksturę i zapisuje szablon `Szab_graf` w wektorze `grafika`.
+* **`czysc_Plat()`** – zwalnia pamięć wszystkich wskaźników w wektorze `platformy` (`delete`) i czyści kontener.
+* **`dodaj_Plat(Platforma* plat)`** – (CRUD: Create) dodaje nową platformę; rzuca `std::invalid_argument` dla `nullptr` oraz `std::runtime_error`, gdy wykryje duplikat przez `operator==`.
+* **`us_ost_Plat()`** – (CRUD: Delete) usuwa ostatnią platformę z wektora; rzuca `std::out_of_range` przy próbie usunięcia jedynej (startowej) platformy.
+* **`znajdz_Plat_nazw(const std::string& nazwa) const`** – (CRUD: Read) wyszukuje platformę po nazwie; rzuca `std::runtime_error`, jeśli obiekt nie istnieje.
+* **`mod_Plat(const std::string& nazwa, float x, float y)`** – (CRUD: Update) wyszukuje platformę po nazwie i modyfikuje jej pozycję.
+* **`gen_Poz()`** – czyści mapę, resetuje przejście tła i generuje piętrowo układ startowy (platforma startowa `Plat_1` na dole + 4 kolejne platformy z bezpiecznym odstępem pionowym `sz.height + 70.f + rand() % 15`). Wyszukuje najwyższą platformę za pomocą `std::min_element` i `operator<`.
+* **`przesun_Mape(float dy)`** – przesuwa wszystkie platformy w dół o `dy`, płynnie przechodzi z `tlo.bmp` na `tlo2.bmp` (z efektem paralaksy `0.5f`), usuwa platformy poza dolną krawędzią ekranu i dynamicznie generuje nowe u góry mapy.
+* **`aktualizuj(float dt)`** – polimorficznie wywołuje `plat->aktualizuj(dt)` dla wszystkich obiektów w wektorze `platformy`.
+* **`rysuj(HDC hdc, float graczX, float graczY, float graczW, float graczH, int zycia, int punkty) const`** – realizuje podwójne buforowanie (`CreateCompatibleDC`, `CreateCompatibleBitmap`): rysuje tło, wszystkie platformy, postać gracza z automatycznym wycinaniem koloru tła (`GetPixel(pDC, 0, 0)` + `TransparentBlt`) oraz pasek interfejsu z liczbą żyć i punktów, po czym kopiuje gotową klatkę na ekran (`BitBlt`).
+* **`getPlatformy()`, `getSzerOkna()`, `getWysOkna()`** – gettery zwracające referencję do wektora platform i wymiary okna.
 
 ---
 
 ### Moduł `ruch.h` / `ruch.cpp`
 
-Zawiera klasę **`Gracz`**, odpowiadającą za fizykę i stan postaci:
-* **Pola prywatne:** pozycja (`x`, `y`), wymiary (`width`, `height`), prędkość pozioma (`pred_ruch`) i pionowa (`pred_Y`), grawitacja, siła skoku, aktualny mnożnik skoku (`akt_mno_skok`), flaga `na_ziemi` oraz liczba żyć (`hp`).
-* **Metody:**
-  * `przecina(const Platforma& plat) const` – detekcja kolizji prostokątów (AABB).
-  * `ustaw_na_start(const std::vector<Platforma*>& platformy)` – ustawia postać na środku pierwszej platformy.
-  * `aktualizuj(float dt, const std::vector<Platforma*>& platformy, int wys_okna, Punkty& punkty)` – obsługuje ruch (`A`/`D`), skok (`W`/`Spacja`) z polimorficznym mnożnikiem `plat->pob_mno_Skok()`, grawitację, zaliczanie punktów oraz utratę życia po upadku poza mapę.
-* **Przeciążone operatory:** `operator-=` (utrata żyć), `operator+=` (dodanie żyć) oraz `operator<<` (logowanie stanu gracza).
+#### Klasa `Gracz`
+* **`Gracz(float width, float height, int start_hp)`** – konstruktor inicjalizujący wymiary postaci, parametry fizyki (prędkość, grawitację, siłę skoku) oraz liczbę żyć; waliduje dane wejściowe (rzuca `std::invalid_argument`).
+* **`getX()`, `getY()`, `getWidth()`, `getHeight()`, `getHp()`** – stałe gettery zwracające stan gracza.
+* **`setPozycja(float nx, float ny)`** – ustawia współrzędne gracza (używane m.in. przy blokowaniu postaci na połowie wysokości ekranu podczas scrollowania mapy).
+* **`setHp(int noweHp)`** – ustawia liczbę żyć z walidacją (`std::invalid_argument` dla wartości ujemnych).
+* **`przecina(const Platforma& plat) const`** – sprawdza kolizję prostokątów (AABB – *Axis-Aligned Bounding Box*) między postacią a podaną platformą.
+* **`ustaw_na_start(const std::vector<Platforma*>& platformy)`** – ustawia postać na środku pierwszej platformy i zeruje prędkość pionową; rzuca `std::runtime_error`, gdy wektor platform jest pusty.
+* **`aktualizuj(float dt, const std::vector<Platforma*>& platformy, int wys_okna, Punkty& punkty)`** – obsługuje sterowanie (`A`/`D` – ruch poziomy, `W`/`Spacja` – skok z polimorficznym mnożnikiem `plat->pob_mno_Skok()`), grawitację, rozdzielanie kolizji w osi X i Y, zaliczanie punktów przez `punkty.zalicz_Plat(plat)` oraz utratę życia (`*this -= 1`) po spadnięciu poniżej dolnej krawędzi okna.
+* **`operator-=(int obrazenia)`** – zmniejsza liczbę żyć gracza (nie pozwala spaść poniżej `0`).
+* **`operator+=(int leczenie)`** – zwiększa liczbę żyć gracza.
+* **`operator<<(std::ostream& os, const Gracz& g)`** – wypisuje pozycję i liczbę żyć gracza do strumienia.
 
 ---
 
 ### Moduł `punkty.h` / `punkty.cpp`
 
-Zawiera klasę **`Punkty`**, odpowiedzialną za system punktacji:
-* Przechowuje aktualny `wynik` oraz zbiór `std::set<std::string> odwiedzone`, gwarantujący, że każda platforma może zostać zaliczona tylko raz.
-* Metody: `getWynik()`, `oznacz_start()`, `zalicz_Plat()`, `reset()` oraz przeciążony `operator<<`.
+#### Klasa `Punkty`
+* **`Punkty()`** – konstruktor domyślny zerujący wynik.
+* **`getWynik() const`** – zwraca aktualną liczbę zdobytych punktów.
+* **`oznacz_start(const Platforma* plat)`** – wpisuje nazwę platformy startowej do zbioru `odwiedzone` bez przyznawania punktu.
+* **`zalicz_Plat(const Platforma* plat)`** – dodaje nazwę platformy do zbioru `std::set<std::string> odwiedzone`; jeśli platforma nie była wcześniej odwiedzona (`insert().second == true`), zwiększa `wynik` o 1 i loguje zdobycie punktu.
+* **`reset()`** – zeruje wynik i czyści historię odwiedzonych platform.
+* **`operator<<(std::ostream& os, const Punkty& p)`** – wypisuje aktualny wynik do strumienia.
 
 ---
 
 ### Moduł `main.cpp`
 
-* Tworzy i rejestruje okno WinAPI (`WNDCLASSA`, `CreateWindowExA`) oraz obsługuje komunikaty systemowe (`WindowProc`).
-* Uruchamia główną pętlę gry (~60 FPS), obsługuje przesuwanie kamery po przekroczeniu połowy wysokości ekranu oraz wyłapuje wyjątki w blokach `try-catch`.
+* **`LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)`** – procedura okna WinAPI obsługująca komunikaty systemowe (m.in. zamknięcie okna `WM_DESTROY` wywołujące `PostQuitMessage(0)`).
+* **`int main()`** – punkt wejścia programu: rejestruje klasę okna (`WNDCLASSA`), tworzy okno (`CreateWindowExA`), inicjalizuje obiekty `Main_graf`, `Gracz` i `Punkty` w bloku `try-catch`, uruchamia główną pętlę gry (~60 FPS) z obsługą klawiszy (`R`, `1`, `2`, `3`), przesuwaniem kamery po przekroczeniu połowy ekranu oraz bezpieczną obsługą wyjątków.
 
 ---
 
@@ -119,26 +131,18 @@ R	Reset poziomu i losowanie nowej mapy
 ## 4. Struktura katalogów projektu
 
 ```text
-projekt/
-├── output/
-│   └── main.exe           # Skompilowany plik wykonywalny gry
-└── gra/
-    ├── README.md          # Dokumentacja projektu
-    ├── cialo/             # Kod źródłowy C++
-    │   ├── main.cpp       # Punkt wejścia, okno WinAPI, główna pętla gry
-    │   ├── grafika.h      # Deklaracje klas: Platforma, Plat_zwykla, Plat_ruch, Main_graf
-    │   ├── grafika.cpp    # Implementacja renderowania, CRUD i generowania mapy
-    │   ├── ruch.h         # Deklaracja klasy Gracz
-    │   ├── ruch.cpp       # Implementacja fizyki, kolizji AABB i systemu żyć
-    │   ├── punkty.h       # Deklaracja klasy Punkty
-    │   └── punkty.cpp     # Implementacja zliczania unikalnych platform
-    └── obrazy/            # Zasoby graficzne (24-bitowe mapy bitowe .bmp)
-        ├── tlo.bmp        # Tło początkowe
-        ├── tlo2.bmp       # Tło docelowe po przesunięciu mapy
-        ├── postac.bmp     # Grafika postaci gracza
-        ├── plat_1.bmp     # Tekstura platformy (wariant 1)
-        ├── plat_2.bmp     # Tekstura platformy (wariant 2)
-        └── plat_3.bmp     # Tekstura platformy (wariant 3)
+gra-main/
+├── main.exe               # Skompilowany plik wykonywalny gry
+├── README.md              # Dokumentacja projektu
+├── cialo/                 # Pliki źródłowe i nagłówkowe C++
+│   ├── main.cpp
+│   ├── grafika.h / grafika.cpp
+│   ├── ruch.h / ruch.cpp
+│   └── punkty.h / punkty.cpp
+└── obrazy/                # Zasoby graficzne (24-bitowe .bmp)
+    ├── tlo.bmp, tlo2.bmp
+    ├── postac.bmp
+    └── plat_1.bmp, plat_2.bmp, plat_3.bmp
 ```
 
 ## 5. Diagram relacji między klasami
@@ -220,7 +224,8 @@ Biblioteki zewnętrzne: brak – projekt korzysta wyłącznie ze standardowej bi
         *liczenie punktów | działa*
 
 ### Nowa komenda do uruchamiania pozwala na obrazy z przezroczystością:
-- g++ cialo/main.cpp cialo/grafika.cpp cialo/ruch.cpp cialo/punkty.cpp -o main.exe -lgdi32 -lmsimg32 
+- g++ cialo/main.cpp cialo/grafika.cpp cialo/ruch.cpp cialo/punkty.cpp -o main.exe -lgdi32 -lmsimg32
+./main.exe 
 
 ## 10. Wnioski i planowane usprawnienia
 - Projekt spełnia założenia programowania obiektowego, łącząc logikę gry 2D z polimorfizmem, operacjami CRUD, przeciążaniem operatorów oraz obsługą wyjątków bez użycia gotowych silników graficznych. W ramach dalszego rozwoju aplikacji zaplanowano:
