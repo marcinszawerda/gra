@@ -219,6 +219,9 @@ Biblioteki zewnętrzne: brak – projekt korzysta wyłącznie ze standardowej bi
         *przyciski do tworzenia, usuwania i modyfikacji | działa*
         *liczenie punktów | działa*
 
+### Nowa komenda do uruchamiania pozwala na obrazy z przezroczystością:
+- g++ cialo/main.cpp cialo/grafika.cpp cialo/ruch.cpp cialo/punkty.cpp -o main.exe -lgdi32 -lmsimg32 
+
 ## 10. Wnioski i planowane usprawnienia
 - Projekt spełnia założenia programowania obiektowego, łącząc logikę gry 2D z polimorfizmem, operacjami CRUD, przeciążaniem operatorów oraz obsługą wyjątków bez użycia gotowych silników graficznych. W ramach dalszego rozwoju aplikacji zaplanowano:
 

@@ -270,29 +270,34 @@ void Main_graf::gen_Poz() {
             return;
     }
 
-    float bazaX[5] = { 40.f, 200.f, 360.f, 520.f, 650.f };
-    float bazaY[5] = { 490.f, 410.f, 330.f, 240.f, 160.f };
+    float aktualneY = 520.f; // Początkowa pozycja Y dla pierwszej platformy
+    try {
+        dodaj_Plat(new Plat_zwykla("Plat_1", 315.f, aktualneY, 170.f, 25.f, grafika[0].bitmap, grafika[0].kol_zap));
+    } catch (const std::exception& e) {
+        std::cerr << "[BLAD GENEROWANIA] " << e.what() << "\n";
+    }
 
-    for (int i = 0; i < 5; ++i) {
+    // 2. Kolejne 4 platformy generowane piętrowo (zawsze 105–125 px wyżej)
+    for (int i = 2; i <= 5; ++i) {
         int losowaWersja = rand() % grafika.size();
         const Szab_graf& sz = grafika[losowaWersja];
-        float y = (i == 0) ? 0.f : (float)((rand() % 40) - 20);
-        std::string nazwa = "Plat_" + std::to_string(i + 1);
+
+        aktualneY -= (float)(105 + rand() % 20);
+        float maxStartX = (float)szer_okna - sz.width - 20.f;
+        float noweX = 20.f + (float)(rand() % (int)(maxStartX > 1.f ? maxStartX : 1.f));
+        std::string nazwa = "Plat_" + std::to_string(i);
 
         try {
-            // Pierwsza platforma jest zawsze zwykła, kolejne losowo mogą być sprężystymi trampolinami
-            if (i == 0 || (rand() % 2 == 0)) {
-                dodaj_Plat(new Plat_zwykla(
-                    nazwa, bazaX[i], bazaY[i] + y, sz.width, sz.height, sz.bitmap, sz.kol_zap
-                ));
+            if (rand() % 2 == 0) {
+                dodaj_Plat(new Plat_zwykla(nazwa, noweX, aktualneY, sz.width, sz.height, sz.bitmap, sz.kol_zap));
             } else {
-                    float startX = bazaX[i];
-                float gran_Min = (startX - 60.f > 10.f) ? startX - 60.f : 10.f;
-                float gran_Max = (startX + 60.f < (float)szer_okna - 10.f - sz.width) ? startX + 60.f
-                    : (float)szer_okna - 10.f - sz.width;
+                float gran_Min = (noweX - 60.f > 10.f) ? noweX - 60.f : 10.f;
+                float gran_Max = (noweX + 60.f < (float)szer_okna - 10.f - sz.width)
+                                     ? noweX + 60.f
+                                     : (float)szer_okna - 10.f - sz.width;
 
-                dodaj_Plat(new Plat_ruch(
-                    nazwa, bazaX[i], bazaY[i] + y, sz.width, sz.height, 1.35f, 55.f, gran_Min, gran_Max, sz.bitmap, sz.kol_zap));
+                dodaj_Plat(new Plat_ruch(nazwa, noweX, aktualneY, sz.width, sz.height,
+                                         1.35f, 55.f, gran_Min, gran_Max, sz.bitmap, sz.kol_zap));
             }
         } catch (const std::exception& e) {
             std::cerr << "[BLAD GENEROWANIA] " << e.what() << "\n";
@@ -345,11 +350,11 @@ void Main_graf::przesun_Mape(float dy) {
     }
 
     // 4. Generuj nowe platformy u góry ekranu, gdy zrobi się miejsce
-    while (minY > 90.f && !grafika.empty()) {
+    while (minY > 105.f && !grafika.empty()) {
         int losowaWersja = rand() % grafika.size();
         const Szab_graf& sz = grafika[losowaWersja];
 
-        float noweY = minY - (float)(75 + rand() % 35); // odstęp 75–110 px w pionie
+        float noweY = minY - (float)(105 + rand() % 25); // (wychodziło 50 px min w odległości zmiana z 75-110)  odstęp 80-105 px postać ma 60
         float maxStartX = (float)szer_okna - sz.width - 20.f;
         float noweX = 20.f + (float)(rand() % (int)(maxStartX > 1.f ? maxStartX : 1.f));
         std::string nazwa = "Plat_" + std::to_string(licznik_plat++);
