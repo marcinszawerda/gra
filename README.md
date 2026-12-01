@@ -164,7 +164,7 @@ gra-main/
              │             ───────────────────────────────────────► Szab_graf
              │ używa w main.cpp
              ▼
-  ┌─────────────────────┐  zależność (przekazywanie przez referencję)
+  ┌─────────────────────┐  zależność (referencja w aktualizuj)
   │        Gracz        │ ───────────────────────────────────────► Punkty
   └─────────────────────┘
 
